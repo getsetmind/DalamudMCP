@@ -20,6 +20,7 @@ jobs:
     runs-on: windows-latest
     permissions:
       contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v5
         with:
@@ -31,15 +32,9 @@ jobs:
           cache: true
           cache-dependency-path: |
             **/packages.lock.json
-      - name: Verify release tag and API key
+      - name: Verify release tag
         shell: pwsh
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
         run: |
-          if ([string]::IsNullOrWhiteSpace($env:NUGET_API_KEY)) {
-            throw 'The NUGET_API_KEY Actions secret is not configured.'
-          }
-
           $tag = git describe --tags --exact-match HEAD
           if ($LASTEXITCODE -ne 0) {
             throw 'The selected ref is not an annotated release tag.'
@@ -58,10 +53,15 @@ jobs:
             --configuration Release `
             --no-restore `
             --output ./artifacts/nuget
+      - name: Authenticate with NuGet trusted publishing
+        id: nuget-login
+        uses: NuGet/login@v1
+        with:
+          user: Garume
       - name: Publish to NuGet.org
         shell: pwsh
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
           $packages = @(Get-ChildItem ./artifacts/nuget -Filter *.nupkg)
           if ($packages.Count -ne 1) {
