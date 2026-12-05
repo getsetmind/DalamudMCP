@@ -23,10 +23,8 @@
 ```
 
 プラグインを含む Release ビルドも実行します。
-`latest.zip` には `bin\Release` に残った古いファイルもそのまま入ってしまいます。そのため、先にプラグインと CLI の Release 出力を削除します。
 
 ```powershell
-Remove-Item -Recurse -Force .\src\DalamudMCP.Plugin\bin\Release, .\src\DalamudMCP.Cli\bin\Release -ErrorAction SilentlyContinue
 .\.dotnet\dotnet.exe build .\src\DalamudMCP.Plugin\DalamudMCP.Plugin.csproj -c Release
 ```
 
@@ -68,18 +66,11 @@ NuGet と公式 MCP Registry は、マージ後のコミットから作った成
 ## 5. NuGet.org へ公開する
 
 公開直前に、同じパッケージ ID とバージョンが未使用であることを確認します。
-NuGet.org への認証は Trusted Publishing（GitHub OIDC）を使うため、API キーや Actions secret は不要です。
-NuGet.org の `Garume` アカウントに、次の Trusted Publishing ポリシーが登録されている必要があります。
-
-- Repository Owner: `getsetmind`
-- Repository: `DalamudMCP`
-- Workflow File: `publish-nuget.yml`
-- Environment: 空欄
-- Scope: Push new packages and package versions
-- Package: `DalamudMCP.Cli`
+NuGet.org で `Garume` 所有者の短期 API キーを作り、対象を `DalamudMCP.Cli` に限定します。
+そのキーをリポジトリの Actions secret `NUGET_API_KEY` に登録します。
 
 GitHub Actions の `publish-nuget` workflow を手動実行し、公開する annotated tag を指定します。
-workflow はタグと `Directory.Build.props` のバージョンが一致することを確認し、そのタグのソースからパッケージを作成します。その後 `NuGet/login` で短期 API キーを取得して公開します。
+workflow はタグと `Directory.Build.props` のバージョンが一致することを確認し、そのタグのソースからパッケージを作成して公開します。
 
 ローカルから公開する必要がある場合だけ、API キーを現在の PowerShell セッションの環境変数へ設定して次のコマンドを実行します。
 
