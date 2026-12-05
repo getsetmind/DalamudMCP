@@ -1,12 +1,13 @@
 using System.Globalization;
 using System.Runtime.Versioning;
 using Dalamud.Game.NativeWrapper;
+using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Plugin.Services;
-using Manifold;
 using DalamudMCP.Plugin.Readers;
 using DalamudMCP.Protocol;
 using FFXIVClientStructs.FFXIV.Component.GUI;
 using FFXIVClientStructs.Interop;
+using Manifold;
 using MemoryPack;
 
 namespace DalamudMCP.Plugin.Operations;
@@ -131,8 +132,8 @@ public sealed partial class AddonTreeOperation
             addon.IsVisible,
             addon.X,
             addon.Y,
-            addon.Width,
-            addon.Height,
+            addonStruct->RootNode is null ? 0 : addonStruct->RootNode->Width,
+            addonStruct->RootNode is null ? 0 : addonStruct->RootNode->Height,
             string.IsNullOrWhiteSpace(addon.Name) ? addonName : addon.Name,
             [.. children]);
 
@@ -157,15 +158,30 @@ public sealed partial class AddonTreeOperation
         int depth)
     {
         const int maxDepth = 12;
+        foreach (nint address in GetSiblingNodes(node))
+        {
+            if (!visited.Add(address))
+                continue;
+
+            snapshots.Add(CreateNodeSnapshot((AtkResNode*)address, visited, depth, maxDepth));
+        }
+    }
+
+    // ChildNode points to the last sibling. Following NextSiblingNode skips the rest.
+    internal static unsafe List<nint> GetSiblingNodes(AtkResNode* node)
+    {
+        List<nint> nodes = [];
+        HashSet<nint> seen = [];
         while (node is not null)
         {
-            IntPtr pointer = (nint)node;
-            if (!visited.Add(pointer))
-                return;
-
-            snapshots.Add(CreateNodeSnapshot(node, visited, depth, maxDepth));
-            node = node->NextSiblingNode;
+            if (!seen.Add((nint)node))
+                throw new InvalidOperationException("Addon sibling chain contains a cycle.");
+            if (nodes.Count >= 4096)
+                throw new InvalidOperationException("Addon sibling chain exceeds the traversal limit.");
+            nodes.Add((nint)node);
+            node = node->PrevSiblingNode;
         }
+        return nodes;
     }
 
     [SupportedOSPlatform("windows")]
@@ -218,7 +234,7 @@ public sealed partial class AddonTreeOperation
 
         try
         {
-            return FormatValue(textNode->NodeText.ToString());
+            return FormatValue(SeString.Parse(textNode->NodeText.StringPtr).TextValue);
         }
         catch (NotImplementedException)
         {

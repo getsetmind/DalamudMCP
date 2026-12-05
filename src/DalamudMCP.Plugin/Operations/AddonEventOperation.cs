@@ -117,6 +117,20 @@ public sealed partial class AddonEventOperation : IOperation<AddonEventOperation
     }
 
     [SupportedOSPlatform("windows")]
+    internal static unsafe bool DispatchVerifiedButton(AtkUnitBase* addon, AtkResNode* node)
+    {
+        if (!TryResolveEventParam(node, AddonEventType.ButtonClick, null, out int parameter, out _))
+            return false;
+        AtkEventData data = CreateEventData(node, AtkEventType.ButtonClick, parameter);
+        if (!TryDispatchEvent(addon, node, AtkEventType.ButtonClick, parameter, ref data))
+        {
+            AtkEvent evt = CreateNativeEvent(node, addon, AtkEventType.ButtonClick, parameter);
+            addon->ReceiveEvent(AtkEventType.ButtonClick, parameter, &evt, &data);
+        }
+        return true;
+    }
+
+    [SupportedOSPlatform("windows")]
     private static unsafe AddonEventResult SendEventCore(
         IGameGui gameGui,
         string addonName,

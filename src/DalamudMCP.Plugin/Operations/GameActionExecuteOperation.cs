@@ -210,7 +210,7 @@ public sealed partial class GameActionExecuteOperation
         uint adjustedActionId = actionType == ActionType.Action
             ? actionManager->GetAdjustedActionId(actionId)
             : actionId;
-        uint statusCode = actionManager->GetActionStatus(actionType, actionId, targetId, false, false, null);
+        uint statusCode = actionManager->GetActionStatus(actionType, actionId, targetId, true, true, null);
         bool executable = statusCode == 0;
         bool dryRun = request.DryRun ?? false;
         if (dryRun)

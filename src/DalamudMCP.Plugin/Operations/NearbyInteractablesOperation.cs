@@ -4,9 +4,9 @@ using System.Runtime.Versioning;
 using Dalamud.Game.ClientState.Objects.SubKinds;
 using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin.Services;
-using Manifold;
 using DalamudMCP.Plugin.Readers;
 using DalamudMCP.Protocol;
+using Manifold;
 using MemoryPack;
 
 namespace DalamudMCP.Plugin.Operations;
@@ -134,7 +134,7 @@ public sealed partial class NearbyInteractablesOperation
             .Select(static gameObject => gameObject!)
             .Where(gameObject => gameObject.GameObjectId != localPlayer.GameObjectId)
             .Where(static gameObject => gameObject.IsTargetable)
-            .Where(gameObject => includePlayers || !string.Equals(gameObject.ObjectKind.ToString(), "Player", StringComparison.OrdinalIgnoreCase))
+            .Where(gameObject => includePlayers || gameObject is not IPlayerCharacter)
             .Where(gameObject => MatchesName(gameObject.Name.TextValue, nameContains))
             .Select(gameObject => CreateInteractable(localPlayer.Position, gameObject))
             .Where(interactable => interactable.Distance <= maxDistance)

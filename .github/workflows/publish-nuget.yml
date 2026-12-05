@@ -6,7 +6,7 @@ on:
       ref:
         description: Annotated release tag to publish
         required: true
-        default: v1.1.0
+        default: v1.2.0
         type: string
 
 run-name: Publish NuGet package from ${{ inputs.ref }}

@@ -75,23 +75,25 @@ public sealed partial class SlashCommandOperation
 
             try
             {
-                if (framework.IsInFrameworkUpdateThread)
-                {
-                    commandManager.ProcessCommand(request.Command);
-                }
-                else
-                {
-                    await framework.RunOnFrameworkThread(() => commandManager.ProcessCommand(request.Command)).ConfigureAwait(false);
-                }
-
-                return new SlashCommandResult(request.Command, true, "command_sent", $"Command sent: {request.Command}");
+                bool handled = framework.IsInFrameworkUpdateThread
+                    ? commandManager.ProcessCommand(request.Command)
+                    : await framework.RunOnFrameworkThread(() =>
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        return commandManager.ProcessCommand(request.Command);
+                    }).ConfigureAwait(false);
+                return FromDispatch(request.Command, handled);
             }
-            catch (Exception exception)
+            catch (Exception exception) when (exception is not OperationCanceledException)
             {
                 return new SlashCommandResult(request.Command, false, "command_failed", $"Command failed: {exception.Message}");
             }
         };
     }
+
+    internal static SlashCommandResult FromDispatch(string command, bool handled) => handled
+        ? new(command, true, "command_sent", "The registered handler accepted the command; its outcome has not been verified.")
+        : new(command, false, "command_not_handled", "No registered Dalamud handler accepted the command.");
 
     internal static SlashCommandResult? Validate(string command)
     {

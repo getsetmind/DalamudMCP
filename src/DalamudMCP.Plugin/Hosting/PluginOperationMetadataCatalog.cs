@@ -8,6 +8,8 @@ internal static class PluginOperationMetadataCatalog
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
 
+        if (operationId == "session.state") return ReadOnly("ui.read");
+
         if (operationId.StartsWith("plugin.package.", StringComparison.Ordinal))
             return Mutation("plugin.package", destructive: true, openWorld: true, supportsDryRun: true);
 
@@ -19,6 +21,14 @@ internal static class PluginOperationMetadataCatalog
 
         if (operationId.StartsWith("plugin.inspect.", StringComparison.Ordinal))
             return ReadOnly("plugin.inspect", openWorld: true);
+
+        if (operationId.StartsWith("navigation.", StringComparison.Ordinal))
+            return operationId is "navigation.start" or "navigation.stop"
+                ? Mutation("game.action.execute", requiresFrameworkThread: true)
+                : ReadOnly("game.read");
+
+        if (operationId.StartsWith("jobs.", StringComparison.Ordinal))
+            return operationId is "jobs.start" or "jobs.cancel" ? Mutation("game.action.execute") : ReadOnly("game.read");
 
         if (operationId.Contains("plugin-ipc", StringComparison.Ordinal) ||
             string.Equals(operationId, "plugin.ipc", StringComparison.Ordinal))
@@ -44,7 +54,7 @@ internal static class PluginOperationMetadataCatalog
         if (operationId.StartsWith("events.", StringComparison.Ordinal))
             return ReadOnly("events.read");
 
-        if (string.Equals(operationId, "game.screenshot", StringComparison.Ordinal))
+        if (operationId is "game.screenshot" or "game.capture")
             return Mutation("screenshot.capture");
 
         if (string.Equals(operationId, "command.slash", StringComparison.Ordinal))
@@ -52,7 +62,7 @@ internal static class PluginOperationMetadataCatalog
 
         if (operationId.StartsWith("addon.", StringComparison.Ordinal))
         {
-            return operationId is "addon.list" or "addon.tree" or "addon.strings"
+            return operationId is "addon.list" or "addon.tree" or "addon.strings" or "addon.controls"
                 ? ReadOnly("ui.read")
                 : Mutation("ui.interact", requiresFrameworkThread: true);
         }

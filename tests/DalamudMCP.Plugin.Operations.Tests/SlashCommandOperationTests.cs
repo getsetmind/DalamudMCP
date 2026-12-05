@@ -4,6 +4,16 @@ namespace DalamudMCP.Plugin.Operations.Tests;
 
 public sealed class SlashCommandOperationTests
 {
+    [Theory]
+    [InlineData(false, "command_not_handled")]
+    [InlineData(true, "command_sent")]
+    public void DispatchResultPreservesHandlerAcceptance(bool handled, string status)
+    {
+        SlashCommandResult result = SlashCommandOperation.FromDispatch("/probe", handled);
+        Assert.Equal(handled, result.Success);
+        Assert.Equal(status, result.Status);
+    }
+
     [Fact]
     public void Validate_accepts_slash_command()
     {

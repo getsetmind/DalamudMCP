@@ -113,7 +113,11 @@ public sealed class NamedPipeProtocolServer : IAsyncDisposable
                 ProtocolRequestEnvelope request = ProtocolContract.DeserializeRequestEnvelope(requestBytes);
                 ProtocolContract.EnsureCompatible(request.ContractVersion, nameof(request.ContractVersion));
 
-                ProtocolResponseEnvelope response = await handler(request, connectionCts.Token).ConfigureAwait(false);
+                // Idle timeout protects frame I/O, not a legitimate long-running handler.
+                // Operations enforce their own deadlines and still observe server shutdown.
+                connectionCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                ProtocolResponseEnvelope response = await handler(request, connectionCts.Token).AsTask().WaitAsync(connectionCts.Token).ConfigureAwait(false);
+                connectionCts.CancelAfter(connectionIdleTimeout);
                 await WriteResponseAsync(server, response, connectionCts.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)

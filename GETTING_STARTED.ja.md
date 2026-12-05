@@ -58,10 +58,10 @@ dotnet run --project .\src\DalamudMCP.Cli\DalamudMCP.Cli.csproj -- inventory sum
 dotnet run --project .\src\DalamudMCP.Cli\DalamudMCP.Cli.csproj -- serve mcp
 ```
 
-バージョン 1.1.0 が NuGet.org へ公開された後は、CLI を常設せずに起動できます。
+バージョン 1.2.0 が NuGet.org へ公開された後は、CLI を常設せずに起動できます。
 
 ```powershell
-dnx DalamudMCP.Cli@1.1.0 --yes serve mcp
+dnx DalamudMCP.Cli@1.2.0 --yes serve mcp
 ```
 
 NuGet パッケージに含まれるのは CLI と MCP サーバーです。

@@ -3,7 +3,7 @@
   "name": "io.github.getsetmind/dalamudmcp",
   "title": "DalamudMCP",
   "description": "Observe a local FFXIV session through Dalamud and run explicitly enabled game actions.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "websiteUrl": "https://github.com/getsetmind/DalamudMCP",
   "repository": {
     "url": "https://github.com/getsetmind/DalamudMCP",
@@ -15,7 +15,7 @@
       "registryType": "nuget",
       "registryBaseUrl": "https://api.nuget.org/v3/index.json",
       "identifier": "DalamudMCP.Cli",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "runtimeHint": "dnx",
       "transport": {
         "type": "stdio"

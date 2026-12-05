@@ -13,7 +13,7 @@
 - README と日本語セットアップガイドにある `dnx` コマンドのバージョン
 
 `AssemblyVersion` は末尾に `.0` を付けます。
-たとえばリリースが `1.1.0` なら、プラグインの値は `1.1.0.0` です。
+たとえばリリースが `1.2.0` なら、プラグインの値は `1.2.0.0` です。
 
 ## 2. 品質チェックを実行する
 
@@ -50,7 +50,7 @@ Dalamud が標準の開発パス以外にある場合は、`DALAMUD_HOME` を指
 ローカルパッケージを `dnx` で起動し、`serve mcp` が CLI へ渡ることも確認します。
 
 ```powershell
-.\.dotnet\dotnet.exe dnx DalamudMCP.Cli@1.1.0 `
+.\.dotnet\dotnet.exe dnx DalamudMCP.Cli@1.2.0 `
   --source .\artifacts\nuget `
   --yes `
   serve mcp
@@ -75,7 +75,7 @@ workflow はタグと `Directory.Build.props` のバージョンが一致する�
 ローカルから公開する必要がある場合だけ、API キーを現在の PowerShell セッションの環境変数へ設定して次のコマンドを実行します。
 
 ```powershell
-.\.dotnet\dotnet.exe nuget push .\artifacts\nuget\DalamudMCP.Cli.1.1.0.nupkg `
+.\.dotnet\dotnet.exe nuget push .\artifacts\nuget\DalamudMCP.Cli.1.2.0.nupkg `
   --api-key $env:DALAMUDMCP_NUGET_API_KEY `
   --source https://api.nuget.org/v3/index.json
 ```
