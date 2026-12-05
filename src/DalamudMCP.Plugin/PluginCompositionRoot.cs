@@ -53,6 +53,10 @@ public sealed class PluginCompositionRoot : IAsyncDisposable
         ITargetManager targetManager,
         IPartyList partyList,
         ICommandManager commandManager,
+        IAddonLifecycle addonLifecycle,
+        ITextureProvider textureProvider,
+        ITextureReadbackProvider textureReadback,
+        IJobGauges jobGauges,
         string? pipeName = null)
     {
         ArgumentNullException.ThrowIfNull(pluginInterface);
@@ -88,7 +92,11 @@ public sealed class PluginCompositionRoot : IAsyncDisposable
             chatGui,
             targetManager,
             partyList,
-            commandManager);
+            commandManager,
+            addonLifecycle,
+            textureProvider,
+            textureReadback,
+            jobGauges);
 
         return new PluginCompositionRoot(
             serviceProvider,
@@ -103,7 +111,12 @@ public sealed class PluginCompositionRoot : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
+        // Stop framework-bound services before the first await can move disposal
+        // to a worker while the plugin host blocks the Framework thread.
+        Task[] jobs = GetServices<Services.OperationJobService>().Select(service => service.DisposeAsync().AsTask()).ToArray();
+        foreach (var navigation in GetServices<Services.NavigationService>()) navigation.Dispose();
         await ProtocolServer.StopAsync().ConfigureAwait(false);
+        await Task.WhenAll(jobs).ConfigureAwait(false);
         await serviceProvider.DisposeAsync().ConfigureAwait(false);
     }
 }

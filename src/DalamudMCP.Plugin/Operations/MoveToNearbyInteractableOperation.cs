@@ -5,8 +5,9 @@ using Dalamud.Game.ClientState.Objects.Types;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Ipc;
 using Dalamud.Plugin.Services;
-using Manifold;
+using DalamudMCP.Plugin.Services;
 using DalamudMCP.Protocol;
+using Manifold;
 using MemoryPack;
 
 namespace DalamudMCP.Plugin.Operations;
@@ -27,14 +28,15 @@ public sealed partial class MoveToNearbyInteractableOperation : IOperation<MoveT
         IDalamudPluginInterface pluginInterface,
         IFramework framework,
         IClientState clientState,
-        IObjectTable objectTable)
+        IObjectTable objectTable,
+        NavigationService navigation)
     {
         ArgumentNullException.ThrowIfNull(pluginInterface);
         ArgumentNullException.ThrowIfNull(framework);
         ArgumentNullException.ThrowIfNull(clientState);
         ArgumentNullException.ThrowIfNull(objectTable);
 
-        executor = CreateDalamudExecutor(new VnavmeshIpcClient(pluginInterface), framework, clientState, objectTable);
+        executor = CreateDalamudExecutor(new VnavmeshIpcClient(pluginInterface, navigation), framework, clientState, objectTable);
     }
 
     internal MoveToNearbyInteractableOperation(Func<Request, CancellationToken, ValueTask<MoveToEntityResult>> executor)
@@ -141,7 +143,7 @@ public sealed partial class MoveToNearbyInteractableOperation : IOperation<MoveT
             .Select(static gameObject => gameObject!)
             .Where(gameObject => gameObject.GameObjectId != localPlayer.GameObjectId)
             .Where(static gameObject => gameObject.IsTargetable)
-            .Where(gameObject => includePlayers || !string.Equals(gameObject.ObjectKind.ToString(), "Player", StringComparison.OrdinalIgnoreCase))
+            .Where(gameObject => includePlayers || gameObject is not IPlayerCharacter)
             .Where(gameObject => !string.IsNullOrWhiteSpace(gameObject.Name.TextValue) && gameObject.Name.TextValue.Contains(nameContains, StringComparison.OrdinalIgnoreCase))
             .OrderBy(gameObject => Vector3.Distance(localPlayer.Position, gameObject.Position))
             .FirstOrDefault(gameObject => Vector3.Distance(localPlayer.Position, gameObject.Position) <= maxDistance);
@@ -192,19 +194,19 @@ public sealed partial class MoveToNearbyInteractableOperation : IOperation<MoveT
     {
         private readonly ICallGateSubscriber<bool> isReadySubscriber;
         private readonly ICallGateSubscriber<Vector3, bool, float, Vector3?> pointOnFloorSubscriber;
-        private readonly ICallGateSubscriber<Vector3, bool, bool> pathfindSubscriber;
+        private readonly NavigationService navigation;
 
-        public VnavmeshIpcClient(IDalamudPluginInterface pluginInterface)
+        public VnavmeshIpcClient(IDalamudPluginInterface pluginInterface, NavigationService navigation)
         {
             ArgumentNullException.ThrowIfNull(pluginInterface);
             isReadySubscriber = pluginInterface.GetIpcSubscriber<bool>("vnavmesh.Nav.IsReady");
             pointOnFloorSubscriber = pluginInterface.GetIpcSubscriber<Vector3, bool, float, Vector3?>("vnavmesh.Query.Mesh.PointOnFloor");
-            pathfindSubscriber = pluginInterface.GetIpcSubscriber<Vector3, bool, bool>("vnavmesh.SimpleMove.PathfindAndMoveTo");
+            this.navigation = navigation;
         }
 
         public VnavmeshPathfindAttempt TryStartPathfind(Vector3 destination, bool allowFlight)
         {
-            if (!isReadySubscriber.HasFunction || !pathfindSubscriber.HasFunction)
+            if (!isReadySubscriber.HasFunction)
                 return new VnavmeshPathfindAttempt(false, false, "vnavmesh_ipc_missing");
 
             try
@@ -212,7 +214,7 @@ public sealed partial class MoveToNearbyInteractableOperation : IOperation<MoveT
                 if (!isReadySubscriber.InvokeFunc())
                     return new VnavmeshPathfindAttempt(true, false, "vnavmesh_not_ready");
 
-                bool started = pathfindSubscriber.InvokeFunc(destination, allowFlight);
+                bool started = navigation.StartOnFramework(destination, allowFlight).State == "pathfinding";
                 return new VnavmeshPathfindAttempt(true, started, started ? null : "pathfind_start_failed");
             }
             catch

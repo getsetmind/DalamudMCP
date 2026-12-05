@@ -33,7 +33,11 @@ public sealed class PluginEntryPoint : IDalamudPlugin
         IChatGui chatGui,
         ITargetManager targetManager,
         IPartyList partyList,
-        ICommandManager commandManager)
+        ICommandManager commandManager,
+        IAddonLifecycle addonLifecycle,
+        ITextureProvider textureProvider,
+        ITextureReadbackProvider textureReadback,
+        IJobGauges jobGauges)
     {
         ArgumentNullException.ThrowIfNull(pluginInterface);
         ArgumentNullException.ThrowIfNull(framework);
@@ -67,7 +71,11 @@ public sealed class PluginEntryPoint : IDalamudPlugin
             chatGui,
             targetManager,
             partyList,
-            commandManager);
+            commandManager,
+            addonLifecycle,
+            textureProvider,
+            textureReadback,
+            jobGauges);
         compositionRoot.StartAsync().GetAwaiter().GetResult();
         _ = compositionRoot.GetRequiredService<Services.GameStateEventMonitor>();
         ProtocolClientDiscovery.Write(

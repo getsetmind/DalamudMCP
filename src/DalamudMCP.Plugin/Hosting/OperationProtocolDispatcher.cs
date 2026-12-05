@@ -12,11 +12,13 @@ public sealed class OperationProtocolDispatcher(
     Configuration.IPluginUiConfigurationAccessor configurationStore,
     OperationAuditLog? auditLog = null,
     CapabilityApprovalService? approvalService = null,
-    CapabilityRateLimiter? rateLimiter = null)
+    CapabilityRateLimiter? rateLimiter = null,
+    OperationActivity? activity = null)
 {
     private const string DescribeOperationsRequestType = "__system.describe-operations";
 
     private readonly Dictionary<string, OperationDescriptor> operationsByRequestType = BuildRequestMap(operations);
+    private readonly OperationActivity operationActivity = activity ?? new();
 
     public async ValueTask<ProtocolResponseEnvelope> DispatchAsync(
         ProtocolRequestEnvelope request,
@@ -53,6 +55,7 @@ public sealed class OperationProtocolDispatcher(
         long startedAt = Stopwatch.GetTimestamp();
         object? typedRequest = null;
         CapabilityAuthorizationDecision? authorization = null;
+        bool mutationAcquired = false;
         try
         {
             typedRequest = ProtocolContract.DeserializePayload(
@@ -93,6 +96,18 @@ public sealed class OperationProtocolDispatcher(
                     (long)Stopwatch.GetElapsedTime(startedAt).TotalMilliseconds,
                     cancellationToken).ConfigureAwait(false);
                 return ProtocolContract.CreateErrorResponse(requestId, errorCode, authorization.Reason!);
+            }
+
+            if (PluginOperationMetadataCatalog.Resolve(descriptor.OperationId).Effect != ProtocolOperationEffect.ReadOnly &&
+                descriptor.OperationId is not ("navigation.stop" or "jobs.cancel"))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                mutationAcquired = operationActivity.TryEnter();
+                if (!mutationAcquired)
+                    throw new InvalidOperationException("operation_busy: another mutation is executing.");
+                if (descriptor.OperationId is not ("game.capture" or "game.screenshot" or "events.configure") &&
+                    services.GetService(typeof(Services.NavigationService)) is Services.NavigationService { Active: true })
+                    throw new InvalidOperationException("navigation_busy: stop or finish the active move before another mutation.");
             }
 
             if (!operationInvoker.TryInvoke(
@@ -161,6 +176,10 @@ public sealed class OperationProtocolDispatcher(
                 startedAt,
                 cancellationToken).ConfigureAwait(false);
             return ProtocolContract.CreateErrorResponse(requestId, "unavailable", exception.Message);
+        }
+        finally
+        {
+            if (mutationAcquired) operationActivity.Exit();
         }
     }
 

@@ -39,7 +39,7 @@ public sealed partial record PluginManagementResult(
     string? PackageSha256 = null,
     string? SourceUrl = null);
 
-internal sealed class DalamudPluginManagerAdapter : IPluginManagerAdapter
+internal sealed partial class DalamudPluginManagerAdapter : IPluginManagerAdapter, IDevPluginRegistrar
 {
     private const int SupportedDalamudApiLevel = 15;
     private readonly string currentPluginName;

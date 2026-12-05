@@ -30,7 +30,11 @@ public static class PluginServiceCollectionExtensions
         IChatGui chatGui,
         ITargetManager targetManager,
         IPartyList partyList,
-        ICommandManager commandManager)
+        ICommandManager commandManager,
+        IAddonLifecycle addonLifecycle,
+        ITextureProvider textureProvider,
+        ITextureReadbackProvider textureReadback,
+        IJobGauges jobGauges)
     {
         ArgumentNullException.ThrowIfNull(pluginInterface);
         ArgumentNullException.ThrowIfNull(configurationStore);
@@ -68,13 +72,24 @@ public static class PluginServiceCollectionExtensions
         services.AddSingleton(targetManager);
         services.AddSingleton(partyList);
         services.AddSingleton(commandManager);
+        services.AddSingleton(addonLifecycle);
+        services.AddSingleton(textureProvider);
+        services.AddSingleton(textureReadback);
+        services.AddSingleton(jobGauges);
+        services.AddSingleton<Services.AddonControlService>();
         services.AddSingleton<Services.ChatLogBufferService>();
         services.AddSingleton<Services.GameEventBufferService>();
         services.AddSingleton<Services.GameStateEventMonitor>();
         services.AddSingleton<Services.ScreenshotFileCleanupService>();
         services.AddSingleton<Services.GameDataSheetService>();
         services.AddSingleton<Services.PluginInspectionService>();
-        services.AddSingleton<IPluginManagerAdapter, DalamudPluginManagerAdapter>();
+        services.AddSingleton<Services.NavigationService>();
+        services.AddSingleton<OperationActivity>();
+        services.AddSingleton<Services.OperationJobService>();
+        services.AddSingleton<DalamudPluginManagerAdapter>();
+        services.AddSingleton<IPluginManagerAdapter>(static provider => provider.GetRequiredService<DalamudPluginManagerAdapter>());
+        services.AddSingleton<IDevPluginRegistrar>(static provider => provider.GetRequiredService<DalamudPluginManagerAdapter>());
+        services.AddSingleton<IPluginBuildInspector>(static provider => provider.GetRequiredService<DalamudPluginManagerAdapter>());
         services.AddSingleton<OperationAuditLog>();
         services.AddSingleton<CapabilityApprovalService>();
         services.AddSingleton<CapabilityRateLimiter>();

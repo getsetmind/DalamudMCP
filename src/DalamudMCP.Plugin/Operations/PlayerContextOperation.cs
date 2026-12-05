@@ -118,7 +118,7 @@ public sealed partial class PlayerContextOperation
 
         IPlayerCharacter? player = objectTable.LocalPlayer;
         if (!clientState.IsLoggedIn || !playerState.IsLoaded || player is null)
-            throw new InvalidOperationException("Player context is not available because the local player is not ready.");
+            throw new InvalidOperationException("Player context is not available because the local player is not ready. Use session state to inspect title, character selection, loading, or other visible UI.");
 
         string characterName = string.IsNullOrWhiteSpace(playerState.CharacterName)
             ? "Unknown"
