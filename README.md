@@ -11,7 +11,17 @@ It connects MCP-compatible AI clients and a command-line interface to a running 
 > DalamudMCP requires Windows, Final Fantasy XIV, and Dalamud.
 > Observation tools are enabled by default, while actions and unsafe integrations require explicit opt-in from the plugin UI.
 
-## Requirements
+## Install the plugin from Dalamud
+
+Open `/xlsettings`, go to **Experimental → Custom Plugin Repositories**, add the following URL, enable it and save.
+
+```text
+https://repo.adrift.jp/public/pluginmaster.json
+```
+
+Search for **DalamudMCP** in `/xlplugins` and install it. Disable any development copy first. The [getsetmind plugin repository](https://github.com/getsetmind/DalamudPlugins) also lists NavAdapter, which is optional. The release ZIP includes the CLI under `server/`. Run `DalamudMCP.Cli.exe serve mcp` from that directory to start the stdio server.
+
+## Requirements for building from source
 
 - Windows with Final Fantasy XIV running through XIVLauncher and Dalamud
 - .NET SDK 10.0.201 or a later 10.0 feature band for building and running the CLI from source (pinned in [`global.json`](./global.json); the build scripts prefer a repository-local `.dotnet\dotnet.exe` when present)

@@ -93,6 +93,8 @@ src/DalamudMCP.Plugin/bin/Release/DalamudMCP/latest.zip
 `v<version>` の annotated tag を `main` のマージコミットへ作り、`latest.zip` とチェックサムを GitHub Release へ添付します。
 タグと Release を作る前に、NuGet へ公開した版と一致していることをもう一度確認します。
 
+公開用の Dalamud リポジトリは4時間ごとに最新の安定版を確認します。リリースには `latest.zip` と SHA-256 を記載した `latest.zip.sha256` を添付してください。同期後に [配布一覧](https://repo.adrift.jp/public/pluginmaster.json) の AssemblyVersion とダウンロード先を確認します。
+
 ## 7. 公式 MCP Registry へ公開する
 
 NuGet の README が flat container API から取得できることを確認した後、GitHub Actions の `publish-mcp-registry` workflow を手動実行します。

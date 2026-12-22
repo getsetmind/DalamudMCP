@@ -5,7 +5,19 @@ DalamudMCP は、Final Fantasy XIV（FFXIV / FF14）の状態を MCP クライ�
 
 [English README](./README.md)
 
-## 必要なもの
+## プラグインをインストールする
+
+`/xlsettings` の試験的機能からカスタムプラグインリポジトリに次の URL を追加し、有効にして保存します。
+
+```text
+https://repo.adrift.jp/public/pluginmaster.json
+```
+
+`/xlplugins` で **DalamudMCP** を検索してインストールします。同じプラグインの開発版を使っている場合は、先に開発版を無効にしてください。[同じ配布一覧](https://github.com/getsetmind/DalamudPlugins/blob/main/README.ja.md) にある NavAdapter は任意です。
+
+配布版には CLI が同梱されています。展開先の `server` フォルダーで `.\DalamudMCP.Cli.exe serve mcp` を実行すると、標準入出力で通信する MCP サーバーが起動します。
+
+## ソースからビルドする場合に必要なもの
 
 - Windows
 - XIVLauncher と Dalamud を使って起動した Final Fantasy XIV
