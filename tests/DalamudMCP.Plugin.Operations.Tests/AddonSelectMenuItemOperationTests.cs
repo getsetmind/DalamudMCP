@@ -1,5 +1,5 @@
-using Manifold;
 using DalamudMCP.Protocol;
+using Manifold;
 
 namespace DalamudMCP.Plugin.Operations.Tests;
 
@@ -66,6 +66,21 @@ public sealed class AddonSelectMenuItemOperationTests
 
         Assert.Equal(expected, actual);
         Assert.Equal(cancellationToken, observedCancellationToken);
+    }
+
+    [Fact]
+    public void TryFindMenuItemMatch_rejects_ambiguous_matches_without_losing_exact_preference()
+    {
+        AddonSelectMenuItemOperation.MenuItemCandidate[] options =
+        [
+            new("Enter left", 0, true),
+            new("Enter right", 1, true)
+        ];
+        Assert.Null(AddonSelectMenuItemOperation.TryFindMenuItemMatch(options, "Enter", true));
+        Assert.Null(AddonSelectMenuItemOperation.TryFindMenuItemMatch(
+            [.. options, new("Enter left", 2, true)], "Enter left", false));
+        Assert.Equal(2, AddonSelectMenuItemOperation.TryFindMenuItemMatch(
+            [.. options, new("Enter", 2, true)], "Enter", true)?.SelectionIndex);
     }
 
     [Fact]

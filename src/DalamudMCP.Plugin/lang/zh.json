@@ -92,6 +92,7 @@
   "status.reader_format": "读取器状态: {0}/{1} 就绪",
   "status.exposure_unsafe_pending": "暴露: 危险工具启用前保持禁用",
   "status.exposure_action_pending": "暴露: 动作工具启用前保持禁用",
+  "status.exposure_policy_denied": "权限设置已禁用此操作",
   "status.reader_ready_word": "就绪",
   "status.reader_not_ready_word": "未就绪",
   "status.reader": "读取器: {0}",

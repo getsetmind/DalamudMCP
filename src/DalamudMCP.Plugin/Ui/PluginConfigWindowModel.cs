@@ -1,3 +1,4 @@
+using DalamudMCP.Plugin.Configuration;
 using DalamudMCP.Plugin.Readers;
 using DalamudMCP.Plugin.Ui.Localization;
 using Manifold;
@@ -96,15 +97,14 @@ internal sealed class PluginConfigWindowModel
     public static PluginConfigWindowModel Create(
         PluginRuntimeOptions options,
         bool protocolServerRunning,
-        bool autoStartHttpServerOnLoad,
-        bool actionOperationsEnabled,
-        bool unsafeOperationsEnabled,
+        PluginUiConfiguration configuration,
         Hosting.PluginMcpServerStatus mcpServerStatus,
         IReadOnlyList<OperationDescriptor> operations,
         IReadOnlyList<IPluginReaderStatus> readerStatuses,
         IUiLocalization? localization = null)
     {
         ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(mcpServerStatus);
         ArgumentNullException.ThrowIfNull(operations);
         ArgumentNullException.ThrowIfNull(readerStatuses);
@@ -121,33 +121,35 @@ internal sealed class PluginConfigWindowModel
             activeLocalization);
         model.ApplyStatus(
             protocolServerRunning,
-            autoStartHttpServerOnLoad,
-            actionOperationsEnabled,
-            unsafeOperationsEnabled,
+            configuration.AutoStartHttpServerOnLoad,
+            configuration.EnableActionOperations,
+            configuration.EnableUnsafeOperations,
             mcpServerStatus.IsRunning,
             mcpServerStatus.EndpointUrl,
             mcpServerStatus.CommandText,
             mcpServerStatus.LastError);
+        model.RefreshExposureStatuses(configuration);
         return model;
     }
 
     internal void Refresh(
         bool protocolServerRunning,
-        bool autoStartHttpServerOnLoad,
-        bool actionOperationsEnabled,
-        bool unsafeOperationsEnabled,
-        Hosting.PluginMcpServerController mcpServerController)
+        PluginUiConfiguration configuration,
+        Hosting.PluginMcpServerController mcpServerController,
+        bool refreshPolicies)
     {
         ArgumentNullException.ThrowIfNull(mcpServerController);
         ApplyStatus(
             protocolServerRunning,
-            autoStartHttpServerOnLoad,
-            actionOperationsEnabled,
-            unsafeOperationsEnabled,
+            configuration.AutoStartHttpServerOnLoad,
+            configuration.EnableActionOperations,
+            configuration.EnableUnsafeOperations,
             mcpServerController.IsRunning,
             mcpServerController.EndpointUrl,
             mcpServerController.LastCommandText,
             mcpServerController.LastError);
+        if (refreshPolicies)
+            RefreshExposureStatuses(configuration);
     }
 
     internal void ApplyStatus(
@@ -181,7 +183,6 @@ internal sealed class PluginConfigWindowModel
         UpdateEndpointText(mcpServerEndpoint);
         UpdateCommand(mcpServerCommand);
         UpdateError(mcpServerError);
-        RefreshExposureStatuses();
         RefreshReaderStatuses();
     }
 
@@ -212,7 +213,7 @@ internal sealed class PluginConfigWindowModel
         {
             OperationDescriptor operation = sortedOperations[index];
             rows[index] = new PluginConfigOperationRow(
-                operation.OperationId,
+                operation,
                 operation.Summary ?? operation.Description ?? operation.OperationId,
                 operation.CliCommandPath is { Count: > 0 } cliPath ? string.Join(' ', cliPath) : null,
                 operation.McpToolName,
@@ -280,7 +281,8 @@ internal sealed class PluginConfigWindowModel
             : null;
     }
 
-    private void RefreshExposureStatuses()
+    // Recompute only on open or on a policy change, outside the periodic status poll.
+    internal void RefreshExposureStatuses(PluginUiConfiguration configuration)
     {
         int newActionOperationCount = 0;
         int newUnsafeOperationCount = 0;
@@ -289,7 +291,7 @@ internal sealed class PluginConfigWindowModel
         for (int index = 0; index < operations.Length; index++)
         {
             PluginConfigOperationRow operation = operations[index];
-            operation.UpdateExposureStatus(ActionOperationsEnabled, UnsafeOperationsEnabled);
+            operation.UpdateExposureStatus(configuration);
             if (operation.IsActionOperation)
                 newActionOperationCount++;
 
@@ -313,15 +315,18 @@ internal sealed class PluginConfigOperationRow
 {
     private readonly IUiLocalization localization;
 
+    private readonly OperationDescriptor descriptor;
+
     public PluginConfigOperationRow(
-        string operationId,
+        OperationDescriptor descriptor,
         string summary,
         string? cliCommand,
         string? mcpToolName,
         IUiLocalization localization)
     {
         this.localization = localization;
-        OperationId = operationId;
+        this.descriptor = descriptor;
+        OperationId = descriptor.OperationId;
         Summary = summary;
         CliCommand = cliCommand;
         McpToolName = mcpToolName;
@@ -331,8 +336,8 @@ internal sealed class PluginConfigOperationRow
         McpToolText = string.IsNullOrWhiteSpace(mcpToolName)
             ? null
             : localization.Format("label.mcp_prefix", mcpToolName);
-        IsActionOperation = Hosting.PluginOperationExposurePolicy.IsActionOperation(operationId);
-        IsUnsafeOperation = Hosting.PluginOperationExposurePolicy.IsUnsafeOperation(operationId);
+        IsActionOperation = Hosting.PluginOperationExposurePolicy.IsActionOperation(OperationId);
+        IsUnsafeOperation = Hosting.PluginOperationExposurePolicy.IsUnsafeOperation(OperationId);
     }
 
     public string OperationId { get; }
@@ -379,23 +384,22 @@ internal sealed class PluginConfigOperationRow
         ReaderStatusText = CreateReaderStatusText(isReady, detail);
     }
 
-    internal void UpdateExposureStatus(bool actionOperationsEnabled, bool unsafeOperationsEnabled)
+    internal void UpdateExposureStatus(PluginUiConfiguration configuration)
     {
-        string? exposureStatusText =
-            IsUnsafeOperation && !unsafeOperationsEnabled
-                ? localization["status.exposure_unsafe_pending"]
-                : IsActionOperation && !actionOperationsEnabled
-                    ? localization["status.exposure_action_pending"]
-                    : null;
-
-        if (string.Equals(ExposureStatusText, exposureStatusText, StringComparison.Ordinal))
+        IsExposed = Hosting.PluginOperationExposurePolicy.IsVisible(descriptor, configuration);
+        if (IsExposed)
         {
-            IsExposed = exposureStatusText is null;
+            ExposureStatusText = null;
             return;
         }
 
-        ExposureStatusText = exposureStatusText;
-        IsExposed = exposureStatusText is null;
+        string scope = Hosting.PluginOperationMetadataCatalog.Resolve(OperationId).PermissionScope;
+        bool policyControlled = Hosting.PluginOperationExposurePolicy.FindPolicy(configuration, scope) is not null;
+        ExposureStatusText = !policyControlled && IsUnsafeOperation && !configuration.EnableUnsafeOperations
+            ? localization["status.exposure_unsafe_pending"]
+            : !policyControlled && IsActionOperation && !configuration.EnableActionOperations
+                ? localization["status.exposure_action_pending"]
+                : localization["status.exposure_policy_denied"];
     }
 
     private string? CreateReaderStatusText(bool? isReady, string? detail)

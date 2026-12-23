@@ -151,19 +151,34 @@ public sealed class AddonControlService : IDisposable
             ((AtkComponentButton*)component)->SetChecked(check.Value);
             return ReadBack(addon, reference, null, check);
         }
-        if (action == "select-row" && kind is "List" or "DropDownList" && value.HasValue)
+        if (value.HasValue && (action == "select-row" && kind is "List" or "DropDownList" ||
+                               action == "click" && kind == "List"))
         {
             var list = GetList(component, kind);
             if (list == null || value.Value < 0 || value.Value >= list->ListLength || list->GetItemDisabledState(value.Value))
                 throw new ArgumentException("Invalid or disabled row.");
             if (string.IsNullOrWhiteSpace(expectedRowLabel) || expectedRowLabel != list->GetItemLabel(value.Value).ToString())
                 throw new InvalidOperationException("row_label_changed");
+            if (action == "click")
+            {
+                // A row click is a separate action after selection and reinspection.
+                // Never activate an off-screen row or trust a list's old selection.
+                if (!CanClickRow(value.Value, list->SelectedItemIndex, list->IsItemVisible(value.Value, false),
+                        expectedRowLabel, list->GetItemLabel(value.Value).ToString(), list->GetItemDisabledState(value.Value)))
+                    throw new InvalidOperationException("row_not_selected_or_visible");
+                list->DispatchItemEvent(value.Value, AtkEventType.ListItemClick);
+                return new(true, "dispatched_outcome_unverified", null, null);
+            }
             if (kind == "DropDownList") ((AtkComponentDropDownList*)component)->SelectItem(value.Value);
             else list->SelectItem(value.Value, true);
             return ReadBack(addon, reference, value, null);
         }
         throw new ArgumentException("Unsupported action or component type; use click, set-number, set-checked or select-row with a matching component.");
     }
+
+    internal static bool CanClickRow(int index, int selected, bool visible, string? expectedLabel, string? label, bool disabled) =>
+        index is >= 0 and < 100 && index == selected && visible && !disabled &&
+        !string.IsNullOrWhiteSpace(expectedLabel) && string.Equals(expectedLabel, label, StringComparison.Ordinal);
 
     private unsafe AddonControlResult ReadBack(string addon, Reference reference, int? value, bool? check)
     {

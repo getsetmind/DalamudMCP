@@ -96,10 +96,9 @@ public sealed class PluginConfigWindow
 
         model.Refresh(
             protocolServer.IsRunning,
-            configurationStore.Current.AutoStartHttpServerOnLoad,
-            configurationStore.Current.EnableActionOperations,
-            configurationStore.Current.EnableUnsafeOperations,
-            mcpServerController);
+            configurationStore.Current,
+            mcpServerController,
+            refreshPolicies: force);
         nextRefreshAt = now + RefreshIntervalMilliseconds;
     }
 
@@ -108,9 +107,7 @@ public sealed class PluginConfigWindow
         return PluginConfigWindowModel.Create(
             options,
             protocolServer.IsRunning,
-            configurationStore.Current.AutoStartHttpServerOnLoad,
-            configurationStore.Current.EnableActionOperations,
-            configurationStore.Current.EnableUnsafeOperations,
+            configurationStore.Current,
             mcpServerController.GetStatus(),
             operations,
             readerStatuses,
@@ -204,6 +201,7 @@ public sealed class PluginConfigWindow
         {
             configurationStore.Update(configuration =>
                 configuration.EnableActionOperations = actionOperationsEnabled);
+            capabilityEditors.Clear();
             RefreshModel(force: true);
         }
 
@@ -214,6 +212,7 @@ public sealed class PluginConfigWindow
         {
             configurationStore.Update(configuration =>
                 configuration.EnableUnsafeOperations = unsafeOperationsEnabled);
+            capabilityEditors.Clear();
             RefreshModel(force: true);
         }
 
@@ -510,9 +509,8 @@ public sealed class PluginConfigWindow
         if (capabilityEditors.TryGetValue(scope, out CapabilityPolicyEditorState? existing))
             return existing;
 
-        CapabilityPolicyConfiguration policy = configurationStore.Current.CapabilityPolicies.TryGetValue(scope, out CapabilityPolicyConfiguration? configured)
-            ? configured
-            : new CapabilityPolicyConfiguration { Access = ResolveDefaultAccess(scope) };
+        CapabilityPolicyConfiguration policy = Hosting.PluginOperationExposurePolicy.FindPolicy(configurationStore.Current, scope)
+            ?? new CapabilityPolicyConfiguration { Access = ResolveDefaultAccess(scope) };
         CapabilityPolicyEditorState created = new(policy);
         capabilityEditors[scope] = created;
         return created;
@@ -524,11 +522,8 @@ public sealed class PluginConfigWindow
             string.Equals(Hosting.PluginOperationMetadataCatalog.Resolve(candidate.OperationId).PermissionScope, scope, StringComparison.Ordinal));
         if (operation is null)
             return CapabilityAccessMode.Deny;
-        if (Hosting.PluginOperationExposurePolicy.IsActionOperation(operation.OperationId))
-            return configurationStore.Current.EnableActionOperations ? CapabilityAccessMode.Allow : CapabilityAccessMode.Deny;
-        if (Hosting.PluginOperationExposurePolicy.IsUnsafeOperation(operation.OperationId))
-            return configurationStore.Current.EnableUnsafeOperations ? CapabilityAccessMode.Allow : CapabilityAccessMode.Deny;
-        return CapabilityAccessMode.Allow;
+        return Hosting.PluginOperationExposurePolicy.IsEnabled(operation, configurationStore.Current.EnableActionOperations,
+            configurationStore.Current.EnableUnsafeOperations) ? CapabilityAccessMode.Allow : CapabilityAccessMode.Deny;
     }
 
     private void UpdateCapability(string scope, Action<CapabilityPolicyConfiguration> update)
@@ -537,12 +532,14 @@ public sealed class PluginConfigWindow
         {
             if (!configuration.CapabilityPolicies.TryGetValue(scope, out CapabilityPolicyConfiguration? policy))
             {
-                policy = new CapabilityPolicyConfiguration { Access = ResolveDefaultAccess(scope) };
+                policy = Hosting.PluginOperationExposurePolicy.FindPolicy(configuration, scope)?.CopyForOverride()
+                    ?? new CapabilityPolicyConfiguration { Access = ResolveDefaultAccess(scope) };
                 configuration.CapabilityPolicies[scope] = policy;
             }
 
             update(policy);
         });
+        model.RefreshExposureStatuses(configurationStore.Current);
     }
 
     private static string[] ParseTextValues(string value) => value

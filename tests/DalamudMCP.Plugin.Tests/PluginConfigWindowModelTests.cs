@@ -1,6 +1,7 @@
-using Manifold;
+using DalamudMCP.Plugin.Configuration;
 using DalamudMCP.Plugin.Readers;
 using DalamudMCP.Plugin.Ui;
+using Manifold;
 
 namespace DalamudMCP.Plugin.Tests;
 
@@ -43,9 +44,7 @@ public sealed class PluginConfigWindowModelTests
         PluginConfigWindowModel model = PluginConfigWindowModel.Create(
             options,
             protocolServerRunning: true,
-            autoStartHttpServerOnLoad: true,
-            actionOperationsEnabled: false,
-            unsafeOperationsEnabled: false,
+            new PluginUiConfiguration { AutoStartHttpServerOnLoad = true },
             new Hosting.PluginMcpServerStatus(
                 true,
                 "http://127.0.0.1:38473/mcp",
@@ -81,9 +80,7 @@ public sealed class PluginConfigWindowModelTests
         PluginConfigWindowModel model = PluginConfigWindowModel.Create(
             new PluginRuntimeOptions("DalamudMCP.99999"),
             protocolServerRunning: false,
-            autoStartHttpServerOnLoad: false,
-            actionOperationsEnabled: false,
-            unsafeOperationsEnabled: false,
+            new PluginUiConfiguration(),
             new Hosting.PluginMcpServerStatus(
                 false,
                 "http://127.0.0.1:38473/mcp",
@@ -120,9 +117,7 @@ public sealed class PluginConfigWindowModelTests
         PluginConfigWindowModel model = PluginConfigWindowModel.Create(
             new PluginRuntimeOptions("DalamudMCP.12345"),
             protocolServerRunning: true,
-            autoStartHttpServerOnLoad: false,
-            actionOperationsEnabled: false,
-            unsafeOperationsEnabled: false,
+            new PluginUiConfiguration(),
             new Hosting.PluginMcpServerStatus(
                 true,
                 "http://127.0.0.1:38473/mcp",
@@ -175,9 +170,7 @@ public sealed class PluginConfigWindowModelTests
         PluginConfigWindowModel model = PluginConfigWindowModel.Create(
             new PluginRuntimeOptions("DalamudMCP.12345"),
             protocolServerRunning: true,
-            autoStartHttpServerOnLoad: false,
-            actionOperationsEnabled: false,
-            unsafeOperationsEnabled: false,
+            new PluginUiConfiguration(),
             new Hosting.PluginMcpServerStatus(
                 true,
                 "http://127.0.0.1:38473/mcp",
@@ -211,9 +204,7 @@ public sealed class PluginConfigWindowModelTests
         PluginConfigWindowModel model = PluginConfigWindowModel.Create(
             new PluginRuntimeOptions("DalamudMCP.12345"),
             protocolServerRunning: true,
-            autoStartHttpServerOnLoad: false,
-            actionOperationsEnabled: false,
-            unsafeOperationsEnabled: false,
+            new PluginUiConfiguration(),
             new Hosting.PluginMcpServerStatus(
                 true,
                 "http://127.0.0.1:38473/mcp",
@@ -239,14 +230,42 @@ public sealed class PluginConfigWindowModelTests
     }
 
     [Fact]
+    public void Exposure_counts_follow_explicit_addon_permissions_and_overrides()
+    {
+        PluginUiConfiguration configuration = new();
+        configuration.CapabilityPolicies["ui.control"] = new() { Access = CapabilityAccessMode.Allow };
+        configuration.CapabilityPolicies["ui.native-click"] = new() { Access = CapabilityAccessMode.Deny };
+        configuration.CapabilityPolicies["game.navigation"] = new() { Access = CapabilityAccessMode.Deny };
+
+        PluginConfigWindowModel model = PluginConfigWindowModel.Create(
+            new PluginRuntimeOptions("DalamudMCP.12345"), true, configuration,
+            new Hosting.PluginMcpServerStatus(false, "", null, null),
+            [
+                new OperationDescriptor("addon.control", typeof(object), "ExecuteAsync", typeof(object), OperationVisibility.Both, []),
+                new OperationDescriptor("addon.event", typeof(object), "ExecuteAsync", typeof(object), OperationVisibility.Both, []),
+                new OperationDescriptor("navigation.start", typeof(object), "ExecuteAsync", typeof(object), OperationVisibility.Both, []),
+            ], []);
+
+        Assert.Equal(1, model.ExposedOperationCount);
+        Assert.Equal(2, model.BlockedOperationCount);
+        Assert.Null(model.Operations.Single(row => row.OperationId == "addon.control").ExposureStatusText);
+        Assert.Equal("Disabled by capability settings", model.Operations.Single(row => row.OperationId == "addon.event").ExposureStatusText);
+        configuration.EnableActionOperations = true;
+        model.RefreshExposureStatuses(configuration);
+        Assert.Equal(1, model.ExposedOperationCount);
+        configuration.CapabilityPolicies["ui.native-click"] = new() { Access = CapabilityAccessMode.Confirm };
+        model.RefreshExposureStatuses(configuration);
+        Assert.Equal(2, model.ExposedOperationCount);
+        Assert.False(model.Operations.Single(row => row.OperationId == "navigation.start").IsExposed);
+    }
+
+    [Fact]
     public void Create_marks_unsafe_operations_as_disabled_by_default()
     {
         PluginConfigWindowModel model = PluginConfigWindowModel.Create(
             new PluginRuntimeOptions("DalamudMCP.12345"),
             protocolServerRunning: true,
-            autoStartHttpServerOnLoad: false,
-            actionOperationsEnabled: false,
-            unsafeOperationsEnabled: false,
+            new PluginUiConfiguration(),
             new Hosting.PluginMcpServerStatus(
                 true,
                 "http://127.0.0.1:38473/mcp",

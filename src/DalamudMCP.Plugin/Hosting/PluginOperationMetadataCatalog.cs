@@ -9,6 +9,11 @@ internal static class PluginOperationMetadataCatalog
         ArgumentException.ThrowIfNullOrWhiteSpace(operationId);
 
         if (operationId == "session.state") return ReadOnly("ui.read");
+        if (operationId == "addon.control") return Mutation("ui.control", requiresFrameworkThread: true);
+        if (operationId == "addon.event") return Mutation("ui.native-click", requiresFrameworkThread: true);
+        if (operationId == "target.object") return Mutation("game.target", requiresFrameworkThread: true);
+        if (operationId == "interact.with.target") return Mutation("game.interact", requiresFrameworkThread: true);
+        if (operationId == "addon.select.menu-item") return Mutation("ui.menu", requiresFrameworkThread: true);
 
         if (operationId.StartsWith("plugin.package.", StringComparison.Ordinal))
             return Mutation("plugin.package", destructive: true, openWorld: true, supportsDryRun: true);
@@ -24,7 +29,7 @@ internal static class PluginOperationMetadataCatalog
 
         if (operationId.StartsWith("navigation.", StringComparison.Ordinal))
             return operationId is "navigation.start" or "navigation.stop"
-                ? Mutation("game.action.execute", requiresFrameworkThread: true)
+                ? Mutation("game.navigation", requiresFrameworkThread: true)
                 : ReadOnly("game.read");
 
         if (operationId.StartsWith("jobs.", StringComparison.Ordinal))

@@ -1,0 +1,27 @@
+{
+  "$type": "DalamudMCP.Plugin.Configuration.PluginUiConfiguration, DalamudMCP",
+  "Version": 5,
+  "AutoStartHttpServerOnLoad": false,
+  "EnableActionOperations": false,
+  "EnableUnsafeOperations": false,
+  "CapabilityPolicies": {
+    "game.navigation": {
+      "Access": 2
+    },
+    "game.target": {
+      "Access": 2
+    },
+    "game.interact": {
+      "Access": 2
+    },
+    "ui.control": {
+      "Access": 2
+    },
+    "ui.native-click": {
+      "Access": 2
+    },
+    "ui.menu": {
+      "Access": 2
+    }
+  }
+}

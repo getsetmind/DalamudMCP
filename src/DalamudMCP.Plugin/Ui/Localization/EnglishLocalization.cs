@@ -35,6 +35,7 @@ internal sealed class EnglishLocalization : IUiLocalization
             "status.reader_format" => "Reader status: {0}/{1} ready",
             "status.exposure_unsafe_pending" => "Exposure: disabled until unsafe operations are enabled",
             "status.exposure_action_pending" => "Exposure: disabled until action operations are enabled",
+            "status.exposure_policy_denied" => "Disabled by capability settings",
             "status.reader_ready_word" => "ready",
             "status.reader_not_ready_word" => "not ready",
             "status.reader" => "Reader: {0}",

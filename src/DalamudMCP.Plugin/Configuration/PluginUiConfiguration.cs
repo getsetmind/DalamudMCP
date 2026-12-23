@@ -52,4 +52,19 @@ public sealed class CapabilityPolicyConfiguration
     public int MaximumResultCount { get; set; }
 
     public int MaximumCallsPerMinute { get; set; }
+
+    internal CapabilityPolicyConfiguration CopyForOverride() => new()
+    {
+        Access = Access,
+        AllowedPluginNames = [.. AllowedPluginNames],
+        AllowedActionTypes = [.. AllowedActionTypes],
+        AllowedActionIds = [.. AllowedActionIds],
+        AllowedClassJobIds = [.. AllowedClassJobIds],
+        AllowedTerritoryIds = [.. AllowedTerritoryIds],
+        AllowedSheetNames = [.. AllowedSheetNames],
+        AllowedCallgates = [.. AllowedCallgates],
+        AllowedTargetObjectIds = [.. AllowedTargetObjectIds],
+        MaximumResultCount = MaximumResultCount,
+        MaximumCallsPerMinute = MaximumCallsPerMinute,
+    };
 }

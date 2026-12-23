@@ -92,6 +92,7 @@
   "status.reader_format": "リーダー状態: {0}/{1} 準備完了",
   "status.exposure_unsafe_pending": "公開: 危険ツールが有効になるまで無効",
   "status.exposure_action_pending": "公開: 操作系ツールが有効になるまで無効",
+  "status.exposure_policy_denied": "権限設定で無効になっています",
   "status.reader_ready_word": "準備完了",
   "status.reader_not_ready_word": "未準備",
   "status.reader": "リーダー: {0}",

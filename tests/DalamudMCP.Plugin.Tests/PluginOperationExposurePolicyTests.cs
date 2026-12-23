@@ -1,6 +1,9 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using DalamudMCP.Plugin.Configuration;
 using DalamudMCP.Plugin.Hosting;
 using Manifold;
+using Manifold.Generated;
 
 namespace DalamudMCP.Plugin.Tests;
 
@@ -218,6 +221,97 @@ public sealed class PluginOperationExposurePolicyTests
         Assert.Equal("screenshot.save", save.PermissionScope);
         Assert.True(selfManage.RequiresConfirmation);
         Assert.Equal("plugin.self.manage", selfManage.PermissionScope);
+    }
+
+    [Theory]
+    [InlineData("addon.control", "ui.control", "ui.interact")]
+    [InlineData("addon.event", "ui.native-click", "ui.interact")]
+    [InlineData("target.object", "game.target", "game.action.execute")]
+    [InlineData("interact.with.target", "game.interact", "game.action.execute")]
+    [InlineData("navigation.start", "game.navigation", "game.action.execute")]
+    [InlineData("navigation.stop", "game.navigation", "game.action.execute")]
+    [InlineData("addon.select.menu-item", "ui.menu", "ui.interact")]
+    public void Scoped_grant_does_not_unlock_arbitrary_actions(string id, string scope, string legacy)
+    {
+        var config = new PluginUiConfiguration();
+        var op = CreateDescriptor(id);
+        Assert.False(PluginOperationExposurePolicy.IsVisible(op, config));
+        config.CapabilityPolicies[legacy] = new() { Access = CapabilityAccessMode.Confirm };
+        Assert.True(PluginOperationExposurePolicy.Authorize(op, config, null).RequiresConfirmation);
+        config.CapabilityPolicies[legacy].Access = CapabilityAccessMode.Deny;
+        Assert.False(PluginOperationExposurePolicy.Authorize(op, config, null).IsAllowed);
+        config.CapabilityPolicies[scope] = new() { Access = CapabilityAccessMode.Allow };
+        Assert.True(PluginOperationExposurePolicy.Authorize(op, config, null).IsAllowed);
+        foreach (string other in new[] { "addon.callback.values", "addon.input", "game.action.execute", "command.slash", "plugin.ipc" })
+            Assert.False(PluginOperationExposurePolicy.IsVisible(CreateDescriptor(other), config));
+    }
+
+    [Fact]
+    public void A_narrower_editor_preserves_the_inherited_limits_and_does_not_change_the_parent()
+    {
+        var configuration = new PluginUiConfiguration();
+        configuration.CapabilityPolicies["game.action.execute"] = new()
+        {
+            Access = CapabilityAccessMode.Confirm,
+            AllowedTargetObjectIds = ["0x42"],
+            MaximumCallsPerMinute = 5
+        };
+        var child = PluginOperationExposurePolicy.FindPolicy(configuration, "game.target")!.CopyForOverride();
+        configuration.CapabilityPolicies["game.target"] = child;
+        child.Access = CapabilityAccessMode.Allow;
+        Assert.Equal(5, child.MaximumCallsPerMinute);
+        Assert.False(PluginOperationExposurePolicy.Authorize(CreateDescriptor("target.object"), configuration,
+            new TestTargetRequest("0x43")).IsAllowed);
+        child.AllowedTargetObjectIds[0] = "0x43";
+        Assert.True(PluginOperationExposurePolicy.Authorize(CreateDescriptor("interact.with.target"), configuration,
+            new TestTargetRequest("0x42")).RequiresConfirmation);
+    }
+
+    [Theory]
+    [InlineData("mouseClick", true)]
+    [InlineData("mouseDown", true)]
+    [InlineData("mouseUp", true)]
+    [InlineData("systemMouseClick", false)]
+    [InlineData(" systemMouseClick ", false)]
+    [InlineData("inputReceived", false)]
+    [InlineData("listItemClick", false)]
+    public void Native_click_does_not_enable_other_events(string eventType, bool allowed)
+    {
+        var configuration = new PluginUiConfiguration();
+        configuration.CapabilityPolicies["ui.native-click"] = new() { Access = CapabilityAccessMode.Allow };
+        var request = new Operations.AddonEventOperation.Request { EventType = eventType };
+        Assert.Equal(allowed, PluginOperationExposurePolicy.Authorize(CreateDescriptor("addon.event"), configuration, request).IsAllowed);
+    }
+
+    private static readonly JsonSerializerOptions ProfileOptions = new()
+    {
+        PreferredObjectCreationHandling = JsonObjectCreationHandling.Populate
+    };
+
+    [Fact]
+    public void Example_session_profile_exposes_only_the_documented_mutations()
+    {
+        string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "local-session-profile.json"));
+        var configuration = JsonSerializer.Deserialize<PluginUiConfiguration>(json, ProfileOptions)!;
+        Assert.False(configuration.AutoStartHttpServerOnLoad);
+        Assert.False(configuration.EnableActionOperations);
+        Assert.False(configuration.EnableUnsafeOperations);
+
+        string[] expected = [
+            "interact_with_target", "navigation_start", "navigation_stop", "operate_addon_control",
+            "select_addon_menu_item", "send_addon_event", "target_object"
+        ];
+        var operations = GeneratedOperationRegistry.Operations;
+        string[] readOnly = PluginOperationExposurePolicy.GetExpectedMcpToolNames(operations, new PluginUiConfiguration());
+        string[] actual = PluginOperationExposurePolicy.GetExpectedMcpToolNames(operations, configuration);
+        Assert.Equal(expected, actual.Except(readOnly, StringComparer.Ordinal).ToArray());
+        Assert.Empty(readOnly.Except(actual, StringComparer.Ordinal));
+        foreach (var operation in operations.Where(op => op.McpToolName is not null &&
+                     PluginOperationMetadataCatalog.Resolve(op.OperationId).Effect != Protocol.ProtocolOperationEffect.ReadOnly))
+        {
+            Assert.Equal(expected.Contains(operation.McpToolName),
+                PluginOperationExposurePolicy.Authorize(operation, configuration, null).IsAllowed);
+        }
     }
 
     private static OperationDescriptor CreateDescriptor(string operationId) =>

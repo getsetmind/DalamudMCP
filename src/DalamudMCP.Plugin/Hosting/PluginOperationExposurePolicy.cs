@@ -234,12 +234,22 @@ internal static class PluginOperationExposurePolicy
         return CapabilityAccessMode.Allow;
     }
 
-    private static CapabilityPolicyConfiguration? FindPolicy(
+    internal static CapabilityPolicyConfiguration? FindPolicy(
         PluginUiConfiguration configuration,
         string permissionScope)
     {
         if (configuration.CapabilityPolicies.TryGetValue(permissionScope, out CapabilityPolicyConfiguration? exact))
             return exact;
+
+        // Keep old constraints (including explicit denies) unless this profile
+        // deliberately configures a more precise capability.
+        string? legacy = permissionScope switch
+        {
+            "game.target" or "game.interact" or "game.navigation" => "game.action.execute",
+            "ui.menu" or "ui.control" or "ui.native-click" => "ui.interact",
+            _ => null
+        };
+        if (legacy != null) return FindPolicy(configuration, legacy);
 
         int separator = permissionScope.LastIndexOf('.');
         if (separator > 0 &&
@@ -253,6 +263,12 @@ internal static class PluginOperationExposurePolicy
 
     private static string ResolvePermissionScope(OperationDescriptor operation, object? request)
     {
+        // Only in-game click events can use the narrow grant. All other events,
+        // including OS input, still require the original broad permission.
+        if (operation.OperationId == "addon.event" && request != null &&
+            ReadStringProperty(request, "EventType")?.Trim() is not ("mouseClick" or "mouseDown" or "mouseUp"))
+            return "ui.interact";
+
         if (string.Equals(operation.OperationId, "plugin.package.control", StringComparison.Ordinal))
         {
             if (ReadProperty(request, "SupervisorMode") is true)

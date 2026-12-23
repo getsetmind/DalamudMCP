@@ -467,6 +467,9 @@ public sealed partial class AddonSelectMenuItemOperation : IOperation<AddonSelec
         if (string.IsNullOrWhiteSpace(normalizedRequested))
             return null;
 
+        MenuItemMatch? exact = null;
+        MenuItemMatch? partial = null;
+        bool ambiguous = false;
         foreach (MenuItemCandidate candidate in candidates)
         {
             if (!candidate.IsSelectable)
@@ -474,23 +477,18 @@ public sealed partial class AddonSelectMenuItemOperation : IOperation<AddonSelec
 
             string normalizedCandidate = NormalizeMenuLabel(candidate.Label);
             if (string.Equals(normalizedCandidate, normalizedRequested, StringComparison.OrdinalIgnoreCase))
-                return new MenuItemMatch(candidate.Label, candidate.SelectionIndex);
+            {
+                if (exact != null) return null;
+                exact = new MenuItemMatch(candidate.Label, candidate.SelectionIndex);
+            }
+            else if (containsMatch && normalizedCandidate.Contains(normalizedRequested, StringComparison.OrdinalIgnoreCase))
+            {
+                if (partial != null) ambiguous = true;
+                partial = new MenuItemMatch(candidate.Label, candidate.SelectionIndex);
+            }
         }
 
-        if (!containsMatch)
-            return null;
-
-        foreach (MenuItemCandidate candidate in candidates)
-        {
-            if (!candidate.IsSelectable)
-                continue;
-
-            string normalizedCandidate = NormalizeMenuLabel(candidate.Label);
-            if (normalizedCandidate.Contains(normalizedRequested, StringComparison.OrdinalIgnoreCase))
-                return new MenuItemMatch(candidate.Label, candidate.SelectionIndex);
-        }
-
-        return null;
+        return exact ?? (ambiguous ? null : partial);
     }
 
     internal static string NormalizeMenuLabel(string value)
