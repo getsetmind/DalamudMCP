@@ -269,6 +269,8 @@ public sealed class PluginOperationExposurePolicyTests
 
     [Theory]
     [InlineData("mouseClick", true)]
+    [InlineData("stageClick", true)]
+    [InlineData("stageClickExtra", false)]
     [InlineData("mouseDown", true)]
     [InlineData("mouseUp", true)]
     [InlineData("systemMouseClick", false)]

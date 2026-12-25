@@ -266,7 +266,7 @@ internal static class PluginOperationExposurePolicy
         // Only in-game click events can use the narrow grant. All other events,
         // including OS input, still require the original broad permission.
         if (operation.OperationId == "addon.event" && request != null &&
-            ReadStringProperty(request, "EventType")?.Trim() is not ("mouseClick" or "mouseDown" or "mouseUp"))
+            ReadStringProperty(request, "EventType")?.Trim() is not ("mouseClick" or "mouseDown" or "mouseUp" or "stageClick"))
             return "ui.interact";
 
         if (string.Equals(operation.OperationId, "plugin.package.control", StringComparison.Ordinal))

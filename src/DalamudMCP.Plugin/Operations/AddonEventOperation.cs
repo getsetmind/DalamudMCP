@@ -55,7 +55,7 @@ public sealed partial class AddonEventOperation : IOperation<AddonEventOperation
         [Option("addon", Description = "Addon name to target.")]
         public string AddonName { get; init; } = string.Empty;
 
-        [Option("event-type", Description = "Event type such as 'buttonClick'.")]
+        [Option("event-type", Description = "Event type such as 'buttonClick'. 'stageClick' targets a visible addon through the UI stage with explicit node-id and event-param.")]
         public string EventType { get; init; } = string.Empty;
 
         [Option("event-param", Description = "Optional event parameter.", Required = false)]
@@ -205,6 +205,26 @@ public sealed partial class AddonEventOperation : IOperation<AddonEventOperation
                 false,
                 "event_source_unavailable",
                 BuildEventFailureSummary(addonName, eventType, collisionIndex, nodeId, "event_source_unavailable"));
+        }
+
+        if (eventType == AddonEventType.StageClick)
+        {
+            var stage = AtkStage.Instance();
+            if (stage == null || !addonStruct->IsVisible || nodeId is not > 0 || collisionIndex.HasValue ||
+                eventParam is not (>= 0 and <= 255) ||
+                (sourceNode->NodeFlags & (NodeFlags.Visible | NodeFlags.Enabled)) != (NodeFlags.Visible | NodeFlags.Enabled))
+                return new(addonName, eventTypeName, resolvedEventParam, collisionIndex, nodeId, false,
+                    "stage_target_unavailable", "Requires a visible, enabled node and an explicit byte-sized event parameter.");
+
+            AtkEventData data = default;
+            AtkEvent selection = new()
+            {
+                Listener = (AtkEventListener*)addonStruct,
+                Target = &stage->AtkEventTarget
+            };
+            addonStruct->ReceiveEvent(AtkEventType.MouseClick, resolvedEventParam, &selection, &data);
+            return new(addonName, eventTypeName, resolvedEventParam, collisionIndex, nodeId, true,
+                null, "Dispatched stage click. Reinspect the addon to verify the outcome.");
         }
 
         if (eventType is AddonEventType.SystemMouseClick)
@@ -604,6 +624,9 @@ public sealed partial class AddonEventOperation : IOperation<AddonEventOperation
             case "mouseUp":
                 eventType = AddonEventType.MouseUp;
                 return true;
+            case "stageClick":
+                eventType = AddonEventType.StageClick;
+                return true;
             case "mouseClick":
                 eventType = AddonEventType.MouseClick;
                 return true;
@@ -654,6 +677,7 @@ public sealed partial class AddonEventOperation : IOperation<AddonEventOperation
         {
             AddonEventType.MouseDown => "mouseDown",
             AddonEventType.MouseUp => "mouseUp",
+            AddonEventType.StageClick => "stageClick",
             AddonEventType.MouseClick => "mouseClick",
             AddonEventType.SystemMouseClick => "systemMouseClick",
             AddonEventType.InputReceived => "inputReceived",
@@ -672,7 +696,7 @@ public sealed partial class AddonEventOperation : IOperation<AddonEventOperation
         {
             AddonEventType.MouseDown => AtkEventType.MouseDown,
             AddonEventType.MouseUp => AtkEventType.MouseUp,
-            AddonEventType.MouseClick => AtkEventType.MouseClick,
+            AddonEventType.MouseClick or AddonEventType.StageClick => AtkEventType.MouseClick,
             AddonEventType.SystemMouseClick => AtkEventType.MouseClick,
             AddonEventType.InputReceived => AtkEventType.InputReceived,
             AddonEventType.InputNavigation => AtkEventType.InputNavigation,
@@ -953,7 +977,8 @@ public enum AddonEventType
     ButtonPress,
     ButtonClick,
     ListButtonPress,
-    ListItemClick
+    ListItemClick,
+    StageClick
 }
 
 [MemoryPackable]

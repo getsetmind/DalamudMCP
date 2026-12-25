@@ -135,6 +135,9 @@ public sealed class AddonControlService : IDisposable
             unit->Close(true);
             return new(true, "close_requested_outcome_unverified", null, null);
         }
+        if (action == "click" && node == unit->RootNode && kind == "Res" && reference.Path.Length == 0 &&
+            value == null && check == null && expectedRowLabel == null)
+            return ClickRoot(unit, reference);
         if (action == "click" && kind == "Button")
         {
             bool sent = AddonEventOperation.DispatchVerifiedButton(unit, node);
@@ -174,6 +177,32 @@ public sealed class AddonControlService : IDisposable
             return ReadBack(addon, reference, value, null);
         }
         throw new ArgumentException("Unsupported action or component type; use click, set-number, set-checked or select-row with a matching component.");
+    }
+
+    // A click addressed to the addon itself uses the stage as the event target.
+    // Keep the gesture on one framework update. A callback can close or recreate the addon.
+    private unsafe AddonControlResult ClickRoot(AtkUnitBase* unit, Reference reference)
+    {
+        var stage = AtkStage.Instance();
+        if (stage == null) return new(false, "stage_unavailable", null, null);
+        AtkEventData data = default;
+        AtkEvent gesture = new()
+        {
+            Listener = (AtkEventListener*)unit,
+            Target = &stage->AtkEventTarget
+        };
+        ReadOnlySpan<AtkEventType> events = [AtkEventType.MouseDown, AtkEventType.MouseClick, AtkEventType.MouseUp];
+        foreach (var type in events)
+        {
+            var current = gui.GetAddonByName<AtkUnitBase>(reference.Addon, 1);
+            if (current == null || current != unit || reference.Generation != generations.GetValueOrDefault(reference.Addon) ||
+                !current->IsReady || !current->IsVisible || current->RootNode == null ||
+                Fingerprint(current, current->RootNode) != reference.Fingerprint || !IsVisible(current->RootNode) ||
+                (current->RootNode->NodeFlags & NodeFlags.Enabled) == 0)
+                return new(false, "addon_changed_reinspect", null, null);
+            current->ReceiveEvent(type, 0, &gesture, &data);
+        }
+        return new(true, "dispatched_outcome_unverified", null, null);
     }
 
     internal static bool CanClickRow(int index, int selected, bool visible, string? expectedLabel, string? label, bool disabled) =>

@@ -19,7 +19,7 @@ public sealed partial class AddonControlsOperation(AddonControlService controls)
     }
 }
 
-[Operation("addon.control", Description = "Uses an inspected single-use reference to click a button, select a row, click a selected visible list row or set numeric/checkbox state. Click dispatch is not outcome confirmation; inspect the resulting UI. Setting a value does not submit a dialog.", Summary = "Operates an inspected control.")]
+[Operation("addon.control", Description = "Uses an inspected single-use reference to click a button or the addon root, select a row, click a selected visible list row or set numeric/checkbox state. Click dispatch is not outcome confirmation; inspect the resulting UI. Setting a value does not submit a dialog.", Summary = "Operates an inspected control.")]
 [CliCommand("addon", "control")]
 [McpTool("operate_addon_control")]
 public sealed partial class AddonControlOperation(AddonControlService controls) : IOperation<AddonControlOperation.Request, AddonControlResult>
@@ -31,7 +31,7 @@ public sealed partial class AddonControlOperation(AddonControlService controls) 
     {
         [Option("addon", Description = "Addon name matching the inspected reference.")] public string AddonName { get; init; } = string.Empty;
         [Option("reference", Description = "Single-use reference from list_addon_elements.")] public string Reference { get; init; } = string.Empty;
-        [Option("action", Description = "click, set-number, set-checked, select-row, or close (requires the addon root reference; closes UI only, not proof of gameplay cancellation).")] public string Action { get; init; } = string.Empty;
+        [Option("action", Description = "click (button, selected list row, or visible root Res without a value), set-number, set-checked, select-row, or close (root only). Inspect the result before continuing.")] public string Action { get; init; } = string.Empty;
         [Option("value", Description = "Requested numeric value or zero-based row index.", Required = false)] public int? Value { get; init; }
         [Option("checked", Description = "Requested checkbox state.", Required = false)] public bool? Checked { get; init; }
         [Option("expected-row-label", Description = "Exact observed row label, required for select-row and clicking a list row. Reinspect selection before clicking.", Required = false)] public string? ExpectedRowLabel { get; init; }
